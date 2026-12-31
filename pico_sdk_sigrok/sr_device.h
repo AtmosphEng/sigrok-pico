@@ -11,7 +11,7 @@
 // GP23 controls power supply modes and is not a board I/O
 // GP24 is a power sense and not a board I/O
 // GP25 controlls the LED and is not a board I/O
-// GP26-28 are ADC. (Only 7 bit accuracy supported)
+// GP26-28 are ADC. Sample resolution is selected by SIGROK_ADC_BITS.
 //////////////////////////////////
 // Digital 26 Mode
 // GP0-GP22 are digital inputs
@@ -27,7 +27,21 @@
 // Note: In the wireless versions, GPIO23-25 control the wifi chip, 23 and 24
 // aren't available in the PICO, and 25 controls the LED. So while the LED is
 // lost, there is no change in available channels for sampling.
+#ifndef PICO_MODE
 #define PICO_MODE 2 // 0 is baseline, 1 is digital 26, 2 is digital 32
+#endif
+#ifndef SIGROK_ADC_BITS
+#define SIGROK_ADC_BITS 7
+#endif
+#if SIGROK_ADC_BITS == 12
+typedef uint16_t sr_analog_sample_t;
+#define SIGROK_ADC_SCALE_UV 806U
+#elif SIGROK_ADC_BITS == 7
+typedef uint8_t sr_analog_sample_t;
+#define SIGROK_ADC_SCALE_UV 25700U
+#else
+#error SIGROK_ADC_BITS must be 7 or 12
+#endif
 // WARNING: USE PIN_TEST_MODE with extreme caution!!!!
 // If set, treat the inputs (A&D) to be outputs so that the device can drive
 // values for turn-on testing.  Enabling this allows all modes to be tested
@@ -83,7 +97,7 @@
 // Storage size of the DMA buffer.  The buffer is split into two halves so that
 // when the first buffer fills we can send the trace data serially while the
 // other buffer is DMA'dinto
-#ifdef PICO_RP2350
+#if PICO_RP2350
 #define DMA_BUF_SIZE 476000 // add the full 256KB increase
 #else
 #define DMA_BUF_SIZE 220000

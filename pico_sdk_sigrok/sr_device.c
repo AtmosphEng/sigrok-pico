@@ -127,7 +127,8 @@ int process_char(sr_device_t *d, char charin) {
       break;
     case 'i':
       // SREGEN,AxxyDzz,00 - num analog, analog size, num digital,version
-      sprintf(d->rspstr, "SRPICO,A%02d1D%02d,02", NUM_A_CHAN, NUM_D_CHAN);
+      sprintf(d->rspstr, "SRPICO,A%02d%uD%02d,02", NUM_A_CHAN,
+              (unsigned)sizeof(sr_analog_sample_t), NUM_D_CHAN);
       Dprintf("ID rsp %s\n\r", d->rspstr);
       ret = 1;
       break;
@@ -161,7 +162,7 @@ int process_char(sr_device_t *d, char charin) {
       if (tmpint >= 0) {
         // scale and offset are both in integer uVolts
         // separated by x
-        sprintf(d->rspstr, "25700x0"); // 3.3/(2^7) and 0V offset
+        sprintf(d->rspstr, "%ux0", SIGROK_ADC_SCALE_UV);
         // Dprintf("ASCL%d\n\r",tmpint);
         ret = 1;
       } else {

@@ -495,14 +495,21 @@ void __attribute__((noinline)) send_slices_4B(sr_device_t *d, uint8_t *dbuf) {
 
 // Slice transmit code, used for all cases with any analog channels
 // All digital channels for one slice are sent first in 7 bit bytes using values
-// 0x80 to 0xFF Analog channels are sent next, with each channel taking one 7
-// bit byte using values 0x80 to 0xFF. This does not support run length encoding
+// 0x80 to 0xFF. Analog channels follow in one or two 7-bit payload bytes.
+// This does not support run length encoding
 // because it's not clear how to define RLE on analog signals This functional
 // will only be called in BASE_MODE, as neither DIG_26_MODE or DIG_32 mode have
 // analog support
-uint32_t send_slices_analog(sr_device_t *d, uint8_t *dbuf, uint8_t *abuf) {
+void send_slices_analog(sr_device_t *d, uint8_t *dbuf, uint8_t *abuf) {
   send_slice_init(d, dbuf);
-  uint32_t lval = 0;
+  const sr_analog_sample_t *samples = (const sr_analog_sample_t *)abuf;
+#if SIGROK_ADC_BITS == 12
+  // Two analogue-only channels fill a full-speed USB packet in 16 slices.
+  const uint16_t tx_threshold =
+      !d->d_mask && d->a_chan_cnt == 2 ? 64 : TX_BUF_THRESH;
+#else
+  const uint16_t tx_threshold = TX_BUF_THRESH;
+#endif
   for (int s = 0; s < samp_remain; s++) {
     if (d->d_mask) {
       cval = get_cval(dbuf);
@@ -511,16 +518,18 @@ uint32_t send_slices_analog(sr_device_t *d, uint8_t *dbuf, uint8_t *abuf) {
       // \n\r",s,cval,d_dma_bps,txbufidx,rxbufdidx);
     }
     for (char i = 0; i < d->a_chan_cnt; i++) {
-      txbuf[txbufidx] = (abuf[rxbufaidx] >> 1) | 0x80;
-      txbufidx++;
+      uint16_t sample = samples[rxbufaidx];
+#if SIGROK_ADC_BITS == 12
+      txbuf[txbufidx++] = (sample & 0x7F) | 0x80;
+      txbuf[txbufidx++] = ((sample >> 7) & 0x1F) | 0x80;
+#else
+      txbuf[txbufidx++] = (sample >> 1) | 0x80;
+#endif
       rxbufaidx++;
       // Dprintf("av %X cnt %d idx t %d r
       // %d\n\r",abuf[rxbufaidx-1],d->a_chan_cnt,txbufidx,rxbufaidx);
     }
-    // Since this doesn't support RLEs we don't need to buffer
-    // extra bytes to prevent txbuf overflow, but this value
-    // works well anyway
-    check_tx_buf(TX_BUF_THRESH);
+    check_tx_buf(tx_threshold);
   } // for s
   check_tx_buf(1);
 } // send_slices_analog
@@ -848,10 +857,15 @@ int main() {
   amcfg1 = dma_channel_get_default_config(amaintchan1);
   pmcfg0 = dma_channel_get_default_config(pmaintchan0);
   pmcfg1 = dma_channel_get_default_config(pmaintchan1);
-  // ADC transfer 1 bytes, PIO transfer the 4B default
+  // ADC transfer width follows the selected sample resolution.
   // maintenance transfers 1 32b write pointers
+#if SIGROK_ADC_BITS == 12
+  channel_config_set_transfer_data_size(&acfg0, DMA_SIZE_16);
+  channel_config_set_transfer_data_size(&acfg1, DMA_SIZE_16);
+#else
   channel_config_set_transfer_data_size(&acfg0, DMA_SIZE_8);
   channel_config_set_transfer_data_size(&acfg1, DMA_SIZE_8);
+#endif
   channel_config_set_transfer_data_size(&pcfg0, DMA_SIZE_32);
   channel_config_set_transfer_data_size(&pcfg1, DMA_SIZE_32);
   channel_config_set_transfer_data_size(&amcfg0, DMA_SIZE_32);
@@ -1001,8 +1015,7 @@ int main() {
       uint32_t d_nibbles, a_nibbles,
           t_nibbles;         // digital, analog and total nibbles
       d_nibbles = dev.d_nps; // digital is in grous of 4 bits
-      // Note that this code only supports 7 bit accurate ADC modes.
-      a_nibbles = dev.a_chan_cnt * 2; // 1 byte per sample
+      a_nibbles = dev.a_chan_cnt * sizeof(sr_analog_sample_t) * 2;
       t_nibbles = d_nibbles + a_nibbles;
       // total buf size must be a multiple of a_nibbles*2, d_nibbles*8, and
       // t_nibbles so that division is always in whole samples. Also set a
@@ -1115,7 +1128,7 @@ int main() {
       if (dev.a_chan_cnt) {
         adc_run(false);
         //             en, dreq_en,dreq_thresh,err_in_fifo,byte_shift to 8 bit
-        adc_fifo_setup(false, true, 1, false, true);
+        adc_fifo_setup(false, true, 1, false, SIGROK_ADC_BITS == 7);
         adc_fifo_drain();
         // Dprintf("astart cnt %u div %f\n\r",dev.a_chan_cnt,(float)adcdivint);
         // This sdk function doesn't support support the fractional divisor
@@ -1147,7 +1160,7 @@ int main() {
           adc_select_input(0);
           adc_set_round_robin(dev.a_mask & 0x7);
           //             en, dreq_en,dreq_thresh,err_in_fifo,byte_shift to 8 bit
-          adc_fifo_setup(true, true, 1, false, true);
+          adc_fifo_setup(true, true, 1, false, SIGROK_ADC_BITS == 7);
           // set adc0 to immediate trigger (but without adc_run it shouldn't
           // start) adc1 and the maintenance aren't triggered because they are
           // chained to each other
@@ -1155,10 +1168,10 @@ int main() {
           //                       read_addr,transfer_count,trigger)
           dma_channel_configure(admachan0, &acfg0,
                                 &(capture_buf[dev.abuf0_start]), &adc_hw->fifo,
-                                dev.a_size, true);
+                                dev.a_size / sizeof(sr_analog_sample_t), true);
           dma_channel_configure(admachan1, &acfg1,
                                 &(capture_buf[dev.abuf1_start]), &adc_hw->fifo,
-                                dev.a_size, false);
+                                dev.a_size / sizeof(sr_analog_sample_t), false);
           // The maintenance DMA for ADC reads the capture_buff offset value and
           // updates the ADC DMAs with it
           amaddrs[0] = (uint32_t *)&capture_buf[dev.abuf0_start];

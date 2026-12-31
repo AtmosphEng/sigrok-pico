@@ -1,0 +1,28 @@
+--- a/pico_sdk_sigrok/pico_sdk_sigrok.c
++++ b/pico_sdk_sigrok/pico_sdk_sigrok.c
+@@ -503,13 +503,6 @@
+ void send_slices_analog(sr_device_t *d, uint8_t *dbuf, uint8_t *abuf) {
+   send_slice_init(d, dbuf);
+   const sr_analog_sample_t *samples = (const sr_analog_sample_t *)abuf;
+-#if SIGROK_ADC_BITS == 12
+-  // Two analogue-only channels fill a full-speed USB packet in 16 slices.
+-  const uint16_t tx_threshold =
+-      !d->d_mask && d->a_chan_cnt == 2 ? 64 : TX_BUF_THRESH;
+-#else
+-  const uint16_t tx_threshold = TX_BUF_THRESH;
+-#endif
+   for (int s = 0; s < samp_remain; s++) {
+     if (d->d_mask) {
+       cval = get_cval(dbuf);
+@@ -529,7 +522,10 @@
+       // Dprintf("av %X cnt %d idx t %d r
+       // %d\n\r",abuf[rxbufaidx-1],d->a_chan_cnt,txbufidx,rxbufaidx);
+     }
+-    check_tx_buf(tx_threshold);
++    // Since this doesn't support RLEs we don't need to buffer
++    // extra bytes to prevent txbuf overflow, but this value
++    // works well anyway
++    check_tx_buf(TX_BUF_THRESH);
+   } // for s
+   check_tx_buf(1);
+ } // send_slices_analog

@@ -1,0 +1,50 @@
+{
+  "tag": "12bit",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 161,
+      "sha256": "3FBAA9216AFD930ADD50F23B57C5A4B02DF0DACE7D15823BC0B2687E5CDDDF94"
+    },
+    {
+      "path": "baseline20/pico_sdk_sigrok.bin",
+      "bytes": 69404,
+      "sha256": "5FF4D9F3BF342CA2455A4467B8AD5E2768449D6464071C196E7E61B460FFE5BA"
+    },
+    {
+      "path": "baseline20/pico_sdk_sigrok.elf",
+      "bytes": 842908,
+      "sha256": "33118C8C4383634610C7157AB4F26F5160484CB37B324164040D6A7BDA5B5369"
+    },
+    {
+      "path": "baseline20/pico_sdk_sigrok.uf2",
+      "bytes": 139264,
+      "sha256": "1918B9EA3149C4F18BC6C2FD5AA316396D9B3CD0099B7FFD3EC84D64510961FC"
+    },
+    {
+      "path": "baseline20.patch",
+      "bytes": 1052,
+      "sha256": "D3C4A7C6CAD0A1B197AAA500DD2A29B81D8B92DE89B184A82424DA7035EE73B8"
+    },
+    {
+      "path": "batch64/pico_sdk_sigrok.bin",
+      "bytes": 69452,
+      "sha256": "BEA39FD6B94C9D3C177F735B10BF4BF0EB51853EA9A4C4A1BE73CEE1A6C055EC"
+    },
+    {
+      "path": "batch64/pico_sdk_sigrok.elf",
+      "bytes": 843004,
+      "sha256": "00AD324548C87ED3DE96D2E57857F3115CDCD85C69B292C0110465B2E63E9F50"
+    },
+    {
+      "path": "batch64/pico_sdk_sigrok.uf2",
+      "bytes": 139264,
+      "sha256": "E816448C7B7945B2751E1549F087C08BF2FAFC682EADABFC20E9624F47665837"
+    },
+    {
+      "path": "README.md",
+      "bytes": 1029,
+      "sha256": "71C7CE4683CFD890A1ADCBD1802A22AEBD58FA5EBBDDBA6F309C46430630A2EF"
+    }
+  ]
+}
